@@ -1,0 +1,1377 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chess Slasher ⚔️ — Test Version</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    background: radial-gradient(circle at 50% 0%, #26263d 0%, #101018 60%, #08080d 100%);
+    color: #f5f5fa;
+    font-family: "Segoe UI", Arial, sans-serif;
+    overflow-x: hidden;
+  }
+  #gameShell {
+    display: flex; flex-direction: column; align-items: center;
+    gap: 14px; width: 100%;
+  }
+  h1 { margin: 0; font-size: 24px; letter-spacing: 1px; }
+  h1 span { color: #ffd166; }
+  .fs-btn {
+    position: absolute; top: 10px; right: 10px; z-index: 8;
+    padding: 7px 11px; font-size: 15px; line-height: 1;
+    background: rgba(20,22,34,.8); color: #ffd166;
+    border: 1px solid #ffd166; border-radius: 8px; box-shadow: none;
+  }
+  .fs-btn:active { transform: none; box-shadow: none; }
+  #gameShell.fs-fallback { position: fixed; inset: 0; z-index: 50; }
+  #gameShell:fullscreen, #gameShell.fs-fallback {
+    width: 100vw; height: 100vh; gap: 8px;
+    background: radial-gradient(circle at 50% 0%, #26263d 0%, #101018 60%, #08080d 100%);
+  }
+  #gameShell:fullscreen h1, #gameShell.fs-fallback h1,
+  #gameShell:fullscreen .subtitle, #gameShell.fs-fallback .subtitle,
+  #gameShell:fullscreen .footer, #gameShell.fs-fallback .footer { display: none; }
+  #gameShell:fullscreen .hud, #gameShell.fs-fallback .hud,
+  #gameShell:fullscreen .board-wrap, #gameShell.fs-fallback .board-wrap { width: min(96vw, calc(100vh - 96px)); }
+  #gameShell:fullscreen .overlay h2, #gameShell.fs-fallback .overlay h2 { font-size: clamp(28px, 5vh, 52px); }
+  #gameShell:fullscreen .overlay p, #gameShell.fs-fallback .overlay p { font-size: clamp(13px, 2vh, 18px); }
+  #gameShell:fullscreen .guide-box, #gameShell.fs-fallback .guide-box { font-size: clamp(12px, 1.9vh, 17px); }
+  .subtitle { margin: -8px 0 0; color: #a0a0b8; font-size: 13px; }
+  .hud {
+    width: min(640px, 94vw);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 18px;
+    align-items: center;
+    justify-content: space-between;
+    background: #171722;
+    border: 1px solid #33334a;
+    border-radius: 12px;
+    padding: 10px 16px;
+    font-size: 14px;
+  }
+  .hud b { color: #ffd166; }
+  .health-wrap { display: flex; align-items: center; gap: 8px; min-width: 190px; }
+  .health-bar {
+    width: 130px; height: 12px; border-radius: 8px;
+    background: #3a1f28; overflow: hidden; border: 1px solid #6b3542;
+  }
+  .health-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #ff4d6d, #ff9d6d); transition: width .15s; }
+  .board-wrap {
+    position: relative;
+    width: min(640px, 94vw);
+    aspect-ratio: 1 / 1;
+    border: 3px solid #d8d8e0;
+    border-radius: 6px;
+    overflow: hidden;
+    box-shadow: 0 18px 45px rgba(0,0,0,.65), 0 0 0 6px #1b1b27;
+  }
+  canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
+  .overlay {
+    position: absolute; inset: 0;
+    background: rgba(8,8,14,.86);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    text-align: center; padding: 22px; gap: 14px;
+  }
+  .overlay.hidden { display: none; }
+  .overlay h2 { margin: 0; font-size: 30px; color: #ffd166; }
+  .overlay p { margin: 0; max-width: 460px; line-height: 1.6; color: #d2d2e0; font-size: 14px; }
+  .keys { color: #9be7a4; font-weight: bold; }
+  .overlay.guide { z-index: 5; }
+  .overlay.preview { z-index: 6; }
+  #heroCanvas {
+    width: min(320px, 72vw); aspect-ratio: 1 / 1;
+    background: radial-gradient(circle at 50% 35%, #3a3a5c, #161622 70%);
+    border: 2px solid #ffd166; border-radius: 16px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.5);
+  }
+  .angle-buttons button { padding: 9px 14px; font-size: 13px; background: linear-gradient(180deg,#3a4a70,#283357); color: #fff; box-shadow: 0 3px 0 #141a2b; }
+  .overlay h2 small { display: block; font-size: 14px; color: #b8b8cc; font-weight: normal; margin-top: 4px; }
+  .guide-box {
+    width: 100%; max-height: 76%; overflow-y: auto;
+    background: rgba(255,255,255,.06);
+    border: 1px solid #3a3a55; border-radius: 10px;
+    padding: 10px 18px; text-align: left;
+    font-size: 13px; line-height: 1.65; color: #d8d8e8;
+  }
+  .guide-box h3 { margin: 8px 0 2px; color: #ffd166; font-size: 15px; }
+  .guide-box h3:first-child { margin-top: 0; }
+  .guide-box ul { margin: 3px 0; padding-left: 20px; }
+  .guide-box .tag { color: #9be7a4; font-weight: bold; }
+  .btn-row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+  .upgrade-cards { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .upgrade-cards button {
+    max-width: 160px; white-space: normal; font-size: 13px; line-height: 1.4; padding: 14px 10px;
+    background: linear-gradient(180deg, #2d3c63, #222b47);
+    color: #fff; box-shadow: 0 4px 0 #121829;
+  }
+  .upgrade-cards button:active { box-shadow: 0 1px 0 #121829; }
+  button {
+    background: linear-gradient(180deg, #ffd166, #f5a623);
+    color: #201400; border: 0; border-radius: 10px;
+    padding: 12px 26px; font-size: 16px; font-weight: 800;
+    cursor: pointer; box-shadow: 0 4px 0 #9c6500;
+  }
+  button:active { transform: translateY(3px); box-shadow: 0 1px 0 #9c6500; }
+  .footer {
+    width: min(640px, 94vw);
+    display: flex; justify-content: space-between; align-items: center;
+    color: #9a9ab2; font-size: 12px; gap: 10px;
+  }
+  .footer button { padding: 6px 12px; font-size: 12px; box-shadow: none; background: #2c2c40; color: #e8e8f5; }
+</style>
+</head>
+<body>
+ <div id="gameShell">
+  <h1>⚔️ <span>Chess Slasher</span> — Test Version</h1>
+  <p class="subtitle">शतरंज के बॉर्ड पर तलवार से दुश्मनों को मारो!</p>
+
+  <div class="hud">
+    <div>🏆 Score: <b id="score">0</b></div>
+    <div>💀 Kills: <b id="kills">0</b></div>
+    <div>🌊 Wave: <b id="wave">1</b></div>
+    <div>⭐ Level: <b id="level">1</b></div>
+    <div>⚔️ DMG: <b id="dmg">1</b></div>
+    <div id="combo" style="color:#ff9d6d">🔥 Combo: 0</div>
+    <div class="health-wrap">❤️ <div class="health-bar"><div class="health-fill" id="health"></div></div></div>
+  </div>
+
+  <div class="board-wrap">
+    <canvas id="game" width="640" height="640"></canvas>
+    <button id="fsBtn" class="fs-btn" title="Full Screen (F)">⛶</button>
+    <div class="overlay" id="overlay">
+      <h2 id="ovTitle">⚔️ Chess Slasher</h2>
+      <p id="ovText">
+        काली-सफ़ेद बॉक्स वाले शतरंज बोर्ड पर दुश्मन (chess pieces) आते हैं।<br>
+        <span class="keys">WASD / Arrow Keys</span> से चलो, <span class="keys">Space / J</span> या
+        <span class="keys">Click</span> से तलवार चलाओ।<br>
+        हर wave के बाद अपनी ताकत (HP / Damage / Speed) बढ़ाओ — बॉस ♛ को हराओ!<br>
+        🟢 <span class="keys">SAFE ZONE</span> (नीचे-बाएँ कोने) में रुककर HP वापस भरो, दुश्मन वहाँ नहीं आ सकते।<br>
+        🧱 बोर्ड पर पतली दीवारें हैं — उनके पीछे छिपकर भी दुश्मनों से बच सकते हो।
+      </p>
+      <div class="btn-row">
+        <button id="startBtn">🎮 खेल शुरू करें</button>
+        <button id="guideBtn" style="background:linear-gradient(180deg,#3a4a70,#283357);color:#fff;box-shadow:0 4px 0 #141a2b">📖 नए खिलाड़ी गाइड</button>
+      </div>
+    </div>
+
+    <div class="overlay guide hidden" id="guideOverlay">
+      <h2>📖 नए खिलाड़ी गाइड <small>H या Esc से वापस</small></h2>
+      <div class="guide-box">
+        <h3>1️⃣ चलना — सबसे पहले ये सीखो</h3>
+        <ul>
+          <li><span class="tag">WASD</span> या <span class="tag">Arrow Keys</span> दबाकर चलो। तेज़ भागने के लिए ⚡ boots उठाओ।</li>
+          <li>दुश्मन तुम्हारी तरफ़ आते हैं — घिरने से बचने के लिए दिशा बदलकर निकल जाओ।</li>
+        </ul>
+        <h3>2️⃣ हमला — तलवार चलाओ</h3>
+        <ul>
+          <li><span class="tag">Space</span> / <span class="tag">J</span> / <span class="tag">Mouse Click</span> से तलवार चलती है।</li>
+          <li>तलवार उसी दिशा में कटती है जिस दिशा में तुम चल रहे हो। Mouse move + Click करो तो तलवार mouse की तरफ़ जाएगी।</li>
+          <li>दुश्मन के पास जाकर हमला करो — दूर से मारने के लिए ⚔️ power-up लो।</li>
+        </ul>
+        <h3>3️⃣ बचाव — HP मत गिरने दो</h3>
+        <ul>
+          <li>दुश्मन छूते ही ❤️ HP घटती है। 🛡️ shield 8 सेकंड तक बचाता है।</li>
+          <li>🟢/❤️ दिल उठाओ तो +30 HP मिलता है। बीच-बीच में पीछे हटकर हमला करो।</li>
+          <li><span class="tag">P</span> से Pause, <span class="tag">R</span> से नया game, <span class="tag">H</span> से ये guide।</li>
+          <li>ध्यान दो: <span class="tag">3 सेकंड</span> तक बिल्कुल न चलो तो game अपने आप pause हो जाएगा ⏸️ — चलते रहो! (Safe Zone में heal होने देने के लिए वहाँ ये rule लागू नहीं होता)।</li>
+        </ul>
+        <h3>4️⃣ दुश्मन कौन-कौन से?</h3>
+        <ul>
+          <li><b>♟ Pawn</b>: सबसे आसान, 2 बार मारो। <b>♞ Knight</b>: बहुत तेज़, पहले मारो।</li>
+          <li><b>♝ Bishop</b>: मध्यम। <b>♜ Rook</b>: मज़बूत, ज़्यादा बार मारना पड़ेगा।</li>
+          <li><b>♛ Queen</b>: हर 5वें wave का बॉस — सबसे ज़्यादा HP और score!</li>
+        </ul>
+        <h3>5️⃣ Power-ups — ताकत कैसे बढ़े?</h3>
+        <ul>
+          <li>❤️ +30 HP • ⚔️ 10s तक दुगना damage + लंबी तलवार + तेज़ हमला</li>
+          <li>🛡️ 8s तक कोई नुकसान नहीं • ⚡ 8s तक तेज़ दौड़</li>
+          <li><b>हर wave खत्म होने पर 3 में से 1 upgrade चुनो:</b> +25 Max HP / +1 Damage / +Speed+Range। इससे ⭐ Level बढ़ता है।</li>
+        </ul>
+        <h3>6️⃣ पतली दीवारें — घिरने पर भागने का रास्ता</h3>
+        <ul>
+          <li>बोर्ड पर सिर्फ <span class="tag">4 पतली दीवारें</span> हैं — तुम उनसे नहीं गुज़र सकते, दुश्मन भी नहीं।</li>
+          <li>दुश्मन एक जगह इकट्ठे हो जाएँ तो दीवार के <span class="tag">पीछे चले जाओ</span>: दुश्मन दीवार रोक देगी, तलवार भी दीवार से रुक जाएगी — तुम सुरक्षित रहोगे।</li>
+          <li>दीवार के कोने से चक्कर लगाकर निकल जाओ — दुश्मन थोड़ा भटकेंगे और तुम्हें भागने का समय मिलेगा।</li>
+        </ul>
+        <h3>7️⃣ Safe Zone — जान बचाओ, HP भरो</h3>
+        <ul>
+          <li>बोर्ड के <span class="tag">नीचे-बाएँ कोने (a1,b1,a2,b2)</span> की हरा-चमक वाली जगह Safe Zone है।</li>
+          <li>यहाँ आकर <span class="tag">रुक जाओ</span> (कोई movement key न दबाओ) → HP तेज़ी से बढ़ेगी। दुश्मन अंदर नहीं आ सकते, बाहर रुक जाएँगे।</li>
+          <li>थोड़ा HP कम हो तो यहीं आकर ठीक हो जाओ, फिर वापस लड़ाई में कूद पड़ो।</li>
+        </ul>
+        <h3>8️⃣Extra tips</h3>
+        <ul>
+          <li>2.5 सेकंड में लगातार kills करने पर 🔥 Combo x2/x3/x4 मिलता है — score तेज़ बढ़ेगा।</li>
+          <li>पहले ♟ Pawn मारकर combo बनाओ, फिर ♞ Knight और बॉस ♛ पर ध्यान दो।</li>
+          <li><span class="tag">👀 Hero Preview</span> button से अपने क्यूट हीरो को बड़ा करके 4 दिशाओं में देखो — खेल रहे हो तो ये button game को temporarily pause कर देता है।</li>
+          <li><span class="tag">⛶ F</span> दबाकर या बोर्ड के ऊपर-दाएँ कोने का button दबाकर <b>पूरा game Full Screen</b> में खेलो। बाहर निकलने के लिए <span class="tag">F</span> / <span class="tag">Esc</span> या वही button।</li>
+        </ul>
+      </div>
+      <button id="guideCloseBtn">✅ समझ गया, खेलें</button>
+    </div>
+
+    <div class="overlay preview hidden" id="heroOverlay">
+      <h2>👀 आपका क्यूट हीरो <small>Esc से वापस</small></h2>
+      <canvas id="heroCanvas" width="320" height="320"></canvas>
+      <p>हर दिशा में ऐसा दिखता है — नीचे वाले button से बदलकर देखें:</p>
+      <div class="btn-row angle-buttons">
+        <button data-angle="1.5708">⬇️ Front</button>
+        <button data-angle="0">➡️ Right</button>
+        <button data-angle="3.1416">⬅️ Left</button>
+        <button data-angle="-1.5708">⬆️ Back</button>
+      </div>
+      <button id="heroCloseBtn">✅ वापस खेलें</button>
+    </div>
+
+    <div class="overlay hidden" id="upgradeOverlay">
+      <h2>⭐ WAVE CLEAR!</h2>
+      <p>अपने हीरो को और ताकतवर बनाओ — एक upgrade चुनो:</p>
+      <div class="upgrade-cards">
+        <button id="upHpBtn">❤️ +25 Max HP<br>और +35 HP अभी</button>
+        <button id="upDmgBtn">⚔️ +1 Sword Damage<br>हर हमला ज़्यादा शक्तिशाली</button>
+        <button id="upSpeedBtn">🏃 +Speed &amp; Range<br>तेज़ दौड़, लंबी तलवार</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>WASD: चलें • Space/J/Click: हमला • P: Pause • R: Restart • H: Guide • F: Full Screen</span>
+    <div class="btn-row">
+      <button id="guideFooterBtn">📖 Guide</button>
+      <button id="heroPreviewBtn">👀 Hero Preview</button>
+      <button id="fullscreenFooterBtn">⛶ Full Screen</button>
+      <button id="muteBtn">🔊 Sound: ON</button>
+    </div>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+  const TILE = 80, N = 8, W = TILE * N;
+  canvas.width = W; canvas.height = W;
+
+  const els = {
+    score: document.getElementById("score"),
+    kills: document.getElementById("kills"),
+    wave: document.getElementById("wave"),
+    combo: document.getElementById("combo"),
+    health: document.getElementById("health"),
+    overlay: document.getElementById("overlay"),
+    ovTitle: document.getElementById("ovTitle"),
+    ovText: document.getElementById("ovText"),
+    startBtn: document.getElementById("startBtn"),
+    muteBtn: document.getElementById("muteBtn"),
+    guideBtn: document.getElementById("guideBtn"),
+    guideFooterBtn: document.getElementById("guideFooterBtn"),
+    guideOverlay: document.getElementById("guideOverlay"),
+    guideCloseBtn: document.getElementById("guideCloseBtn"),
+    heroPreviewBtn: document.getElementById("heroPreviewBtn"),
+    heroOverlay: document.getElementById("heroOverlay"),
+    heroCanvas: document.getElementById("heroCanvas"),
+    heroCloseBtn: document.getElementById("heroCloseBtn"),
+    gameShell: document.getElementById("gameShell"),
+    fsBtn: document.getElementById("fsBtn"),
+    fullscreenFooterBtn: document.getElementById("fullscreenFooterBtn"),
+    upgradeOverlay: document.getElementById("upgradeOverlay"),
+    upHpBtn: document.getElementById("upHpBtn"),
+    upDmgBtn: document.getElementById("upDmgBtn"),
+    upSpeedBtn: document.getElementById("upSpeedBtn"),
+    level: document.getElementById("level"),
+    dmg: document.getElementById("dmg")
+  };
+
+  const TYPES = {
+    // thodi slow speeds: player ko flood karne ke liye zyada time milta hai
+    pawn:   { hp: 2,  speed: 44, r: 16, glyph: "♟", color: "#7ad1ff", score: 10,  dmg: 8 },
+    knight: { hp: 3,  speed: 80, r: 18, glyph: "♞", color: "#ffd166", score: 20,  dmg: 10 },
+    bishop: { hp: 4,  speed: 58, r: 19, glyph: "♝", color: "#c792ea", score: 30,  dmg: 12 },
+    rook:   { hp: 8,  speed: 34, r: 23, glyph: "♜", color: "#ff8a65", score: 55,  dmg: 16 },
+    queen:  { hp: 18, speed: 30, r: 29, glyph: "♛", color: "#ff5c8a", score: 180, dmg: 22 }
+  };
+  const DROP_ICON = { heal: "❤️", sword: "⚔️", shield: "🛡️", boots: "⚡" };
+  const DROP_COLOR = { heal: "#65e6a0", sword: "#ffd166", shield: "#6fd8ff", boots: "#a6ff6f" };
+
+  // Hero is drawn entirely in code (helmet, torso, limbs, cape, sword) — no external image.
+
+  // Safe Zone: bottom-left 2x2 chess squares (a1,b1,a2,b2)
+  const SAFE = { x: 0, y: TILE * 6, w: TILE * 2, h: TILE * 2 };
+  let healTick = 0, inSafeBefore = false;
+
+  // Thin cover walls. They block movement AND attacks/LOS, so the hero can
+  // duck behind them when enemies pile up, then slip away around a corner.
+  const WALLS = [
+    { x: 160, y: 180, w: 110, h: 12 }, // upper-left
+    { x: 400, y: 270, w: 120, h: 12 }, // middle-right
+    { x: 230, y: 340, w: 12,  h: 120 }, // middle-left
+    { x: 520, y: 400, w: 12,  h: 110 }  // lower-right
+  ];
+
+  let state = "menu"; // menu | playing | paused | gameover | guide | upgrade
+  let guidePrev = "menu", heroPrev = "menu", previewAngle = Math.PI / 2;
+  let hintText = "", hintTimer = 0;
+  let idleTimer = 0, idleWarned = false;
+  let score = 0, kills = 0, wave = 1, combo = 0, comboTimer = 0;
+  let enemies = [], particles = [], floaters = [], drops = [];
+  let toSpawn = 0, spawnTimer = 0, waveDelay = 0;
+  let banner = "", bannerTimer = 0, shake = 0;
+  let muted = false, audioCtx = null;
+  const keys = Object.create(null);
+  const mouse = { x: W / 2, y: W / 2, active: false };
+
+  const player = {
+    x: W / 2, y: W / 2, r: 18, hp: 100, maxHp: 100,
+    dirX: 1, dirY: 0, invuln: 0, atkCd: 0, atkTimer: 0,
+    buff: 0, shield: 0, speedTemp: 0,
+    speed: 310, dmg: 1, rangeBonus: 0, atkRate: 1, level: 1,
+    walkPhase: 0, stepTick: 0, hurtWobble: 0, moving: false
+  };
+  const tut = { moved: false, attacked: false, killed: false, wall: false };
+
+  function showHint(text, seconds) { hintText = text; hintTimer = seconds; }
+  function inSafeZone() {
+    return player.x > SAFE.x + 8 && player.x < SAFE.x + SAFE.w - 8 &&
+           player.y > SAFE.y + 8 && player.y < SAFE.y + SAFE.h - 8;
+  }
+
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // circle vs thin rectangle — push out on the shallowest side
+  function collideWalls(ent) {
+    for (const w of WALLS) {
+      const nx = clamp(ent.x, w.x, w.x + w.w);
+      const ny = clamp(ent.y, w.y, w.y + w.h);
+      let dx = ent.x - nx, dy = ent.y - ny;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= ent.r * ent.r) continue;
+      if (d2 > 0.0001) {
+        const d = Math.sqrt(d2), push = ent.r - d;
+        ent.x += dx / d * push;
+        ent.y += dy / d * push;
+      } else {
+        const l = ent.x - w.x, r = w.x + w.w - ent.x;
+        const t = ent.y - w.y, b = w.y + w.h - ent.y;
+        const m = Math.min(l, r, t, b);
+        if (m === l) ent.x = w.x - ent.r;
+        else if (m === r) ent.x = w.x + w.w + ent.r;
+        else if (m === t) ent.y = w.y - ent.r;
+        else ent.y = w.y + w.h + ent.r;
+      }
+    }
+    ent.x = clamp(ent.x, ent.r, W - ent.r);
+    ent.y = clamp(ent.y, ent.r, W - ent.r);
+  }
+
+  // Liang–Barsky: true if a wall sits between two points (cover check)
+  function lineBlocked(x1, y1, x2, y2) {
+    const dx = x2 - x1, dy = y2 - y1;
+    for (const w of WALLS) {
+      let t0 = 0, t1 = 1, ok = true;
+      const p = [-dx, dx, -dy, dy];
+      const q = [x1 - w.x, w.x + w.w - x1, y1 - w.y, w.y + w.h - y1];
+      for (let i = 0; i < 4; i++) {
+        if (p[i] === 0) { if (q[i] < 0) { ok = false; break; } }
+        else {
+          const r = q[i] / p[i];
+          if (p[i] < 0) { if (r > t1) { ok = false; break; } t0 = Math.max(t0, r); }
+          else { if (r < t0) { ok = false; break; } t1 = Math.min(t1, r); }
+        }
+      }
+      if (ok && t0 <= t1) return true;
+    }
+    return false;
+  }
+
+  /* ---------- sound (simple WebAudio blips) ---------- */
+  function initAudio() {
+    if (!audioCtx) {
+      try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+      catch (e) { audioCtx = null; }
+    }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  }
+  function beep(freq, dur, type, vol, slide) {
+    if (muted || !audioCtx) return;
+    const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+    osc.type = type || "square";
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(40, slide), audioCtx.currentTime + dur);
+    g.gain.setValueAtTime(vol || 0.06, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    osc.connect(g); g.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + dur);
+  }
+  const sfx = {
+    swing: () => beep(620, 0.10, "sawtooth", 0.05, 180),
+    hit:   () => beep(190, 0.10, "square", 0.07, 70),
+    kill:  () => beep(420, 0.16, "triangle", 0.09, 900),
+    hurt:  () => beep(150, 0.22, "sawtooth", 0.10, 60),
+    heal:  () => beep(520, 0.20, "sine", 0.09, 900),
+    buff:  () => beep(700, 0.28, "triangle", 0.09, 1300),
+    shield:() => beep(300, 0.30, "sine", 0.09, 750),
+    boots: () => beep(880, 0.16, "square", 0.06, 1500),
+    upgrade:() => beep(440, 0.35, "triangle", 0.10, 1320),
+    wave:  () => beep(330, 0.30, "sine", 0.08, 660)
+  };
+
+  /* ---------- game control ---------- */
+  function hideOverlays() {
+    els.overlay.classList.add("hidden");
+    els.guideOverlay.classList.add("hidden");
+    els.upgradeOverlay.classList.add("hidden");
+  }
+  function startGame() {
+    initAudio();
+    state = "playing";
+    score = 0; kills = 0; wave = 1; combo = 0; comboTimer = 0;
+    enemies = []; particles = []; floaters = []; drops = [];
+    player.x = W / 2; player.y = W / 2;
+    player.maxHp = 100; player.hp = 100;
+    player.dirX = 1; player.dirY = 0; player.invuln = 0;
+    player.atkCd = 0; player.atkTimer = 0;
+    player.buff = 0; player.shield = 0; player.speedTemp = 0;
+    player.speed = 310; player.dmg = 1; player.rangeBonus = 0;
+    player.atkRate = 1; player.level = 1;
+    player.walkPhase = 0; player.stepTick = 0; player.hurtWobble = 0; player.moving = false;
+    tut.moved = false; tut.attacked = false; tut.killed = false; tut.wall = false;
+    banner = ""; bannerTimer = 0; shake = 0; hintText = ""; hintTimer = 0;
+    healTick = 0; inSafeBefore = false;
+    idleTimer = 0; idleWarned = false;
+    hideOverlays();
+    startWave(1);
+  }
+  function startWave(n) {
+    wave = n;
+    toSpawn = Math.min(26, 4 + n * 2);
+    spawnTimer = 0.7;
+    waveDelay = 0;
+    banner = "WAVE " + n + (n % 5 === 0 ? "  ♛ BOSS!" : "");
+    bannerTimer = 1.8;
+    sfx.wave();
+    if (n === 1) showHint("WASD / Arrows से चलना शुरू करो 🏃", 7);
+    else showHint("Wave " + n + " — नए दुश्मन आ रहे हैं! ⚔️", 3);
+    if (n % 5 === 0) spawnEnemy("queen");
+  }
+  function offerUpgrade() {
+    state = "upgrade";
+    banner = "WAVE " + wave + " CLEAR!";
+    bannerTimer = 1.5;
+    showHint("अपनी ताकत बढ़ाने के लिए एक upgrade चुनो ⭐", 4);
+    els.upgradeOverlay.classList.remove("hidden");
+    sfx.upgrade();
+  }
+  function chooseUpgrade(kind) {
+    if (state !== "upgrade") return;
+    initAudio();
+    if (kind === "hp") {
+      player.maxHp += 25;
+      player.hp = Math.min(player.maxHp, player.hp + 35);
+    } else if (kind === "dmg") {
+      player.dmg += 1;
+    } else if (kind === "speed") {
+      player.speed += 30;
+      player.rangeBonus += 8;
+      player.atkRate = Math.max(0.6, player.atkRate - 0.08);
+    }
+    player.level++;
+    els.upgradeOverlay.classList.add("hidden");
+    sfx.buff();
+    showHint("LEVEL " + player.level + "! अब और ताकतवर हो गए हो 🔥", 3);
+    state = "playing";
+    startWave(wave + 1);
+  }
+  function autoPause() {
+    state = "paused";
+    els.ovTitle.textContent = "⏸️ AUTO PAUSE";
+    els.ovText.innerHTML = "3 सेकंड तक player नहीं चला — इसलिए game रुक गया।<br>वापस खेलने के लिए नीचे वाला button दबाएँ।";
+    els.startBtn.textContent = "▶️ जारी रखें";
+    els.overlay.classList.remove("hidden");
+    idleTimer = 0; idleWarned = false;
+  }
+  function showPauseOverlay() {
+    els.ovTitle.textContent = "⏸️ PAUSED";
+    els.ovText.innerHTML = "थोड़ा ब्रेक लो, फिर वापस तलवार उठाओ।";
+    els.startBtn.textContent = "▶️ जारी रखें";
+    els.overlay.classList.remove("hidden");
+  }
+  function openGuide() {
+    if (state === "guide") return;
+    guidePrev = state;
+    if (state === "playing") state = "paused";
+    initAudio();
+    els.guideOverlay.classList.remove("hidden");
+  }
+  function closeGuide() {
+    els.guideOverlay.classList.add("hidden");
+    if (guidePrev === "playing") state = "playing";
+    else if (guidePrev === "paused") { state = "paused"; showPauseOverlay(); }
+    else state = guidePrev;
+    guidePrev = "menu";
+  }
+  function openHeroPreview() {
+    if (state === "hero") return;
+    heroPrev = state;
+    state = "hero";
+    initAudio();
+    els.heroOverlay.classList.remove("hidden");
+  }
+  function closeHeroPreview() {
+    els.heroOverlay.classList.add("hidden");
+    if (heroPrev === "playing") state = "playing";
+    else if (heroPrev === "paused") { state = "paused"; showPauseOverlay(); }
+    else state = heroPrev;
+    heroPrev = "menu";
+  }
+  function gameOver() {
+    state = "gameover";
+    els.health.style.width = "0%";
+    sfx.hurt();
+    els.ovTitle.textContent = "💀 GAME OVER";
+    els.ovText.innerHTML = "तुम्हारे दुश्मनों ने तलवार का काम पूरा कर दिया।<br>Score: <b>" + score +
+      "</b> • Kills: <b>" + kills + "</b> • Wave: <b>" + wave + "</b> • Level: <b>" + player.level + "</b>";
+    els.startBtn.textContent = "🔁 फिर से खेलें";
+    els.overlay.classList.remove("hidden");
+  }
+  function togglePause() {
+    if (state === "playing") {
+      state = "paused";
+      showPauseOverlay();
+    } else if (state === "paused") {
+      state = "playing";
+      idleTimer = 0; idleWarned = false;
+      els.overlay.classList.add("hidden");
+    }
+  }
+  els.startBtn.addEventListener("click", () => {
+    els.startBtn.blur();
+    if (state === "paused") togglePause(); else startGame();
+  });
+  els.guideBtn.addEventListener("click", (e) => { e.currentTarget.blur(); openGuide(); });
+  els.guideFooterBtn.addEventListener("click", (e) => { e.currentTarget.blur(); openGuide(); });
+  els.guideCloseBtn.addEventListener("click", (e) => { e.currentTarget.blur(); closeGuide(); });
+  els.heroPreviewBtn.addEventListener("click", (e) => { e.currentTarget.blur(); openHeroPreview(); });
+  els.heroCloseBtn.addEventListener("click", (e) => { e.currentTarget.blur(); closeHeroPreview(); });
+  els.heroOverlay.querySelectorAll("[data-angle]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      previewAngle = parseFloat(btn.getAttribute("data-angle"));
+    });
+  });
+  els.upHpBtn.addEventListener("click", (e) => { e.currentTarget.blur(); chooseUpgrade("hp"); });
+  els.upDmgBtn.addEventListener("click", (e) => { e.currentTarget.blur(); chooseUpgrade("dmg"); });
+  els.upSpeedBtn.addEventListener("click", (e) => { e.currentTarget.blur(); chooseUpgrade("speed"); });
+  els.muteBtn.addEventListener("click", (e) => {
+    e.currentTarget.blur();
+    muted = !muted;
+    els.muteBtn.textContent = muted ? "🔇 Sound: OFF" : "🔊 Sound: ON";
+  });
+
+  /* ---------- full screen ---------- */
+  let fsPending = false;
+  function isFullscreenActive() {
+    return !!document.fullscreenElement || els.gameShell.classList.contains("fs-fallback");
+  }
+  function updateFullscreenLabels() {
+    const on = isFullscreenActive();
+    els.fsBtn.title = on ? "Full Screen से बाहर (F / Esc)" : "Full Screen (F)";
+    els.fsBtn.textContent = on ? "⤢" : "⛶";
+    els.fullscreenFooterBtn.textContent = on ? "⛶ Exit Full Screen" : "⛶ Full Screen";
+  }
+  function toggleFullscreen() {
+    if (fsPending) return;
+    try {
+      if (document.fullscreenElement) {
+        const p = document.exitFullscreen();
+        if (p && p.catch) p.catch(() => { els.gameShell.classList.remove("fs-fallback"); updateFullscreenLabels(); });
+      } else if (els.gameShell.classList.contains("fs-fallback")) {
+        els.gameShell.classList.remove("fs-fallback");
+        updateFullscreenLabels();
+      } else if (els.gameShell.requestFullscreen) {
+        fsPending = true;
+        let done = false, timer = 0;
+        const finish = () => { if (!done) { done = true; fsPending = false; clearTimeout(timer); } };
+        const fallback = () => {
+          if (done) return;
+          finish();
+          els.gameShell.classList.add("fs-fallback");
+          updateFullscreenLabels();
+          showHint("Full Screen चालू ⛶", 3);
+        };
+        const p = els.gameShell.requestFullscreen();
+        // Native API can refuse or hang (restricted browser) — fill the screen anyway.
+        timer = setTimeout(() => { if (!document.fullscreenElement) fallback(); }, 800);
+        if (p && p.then) p.then(() => { finish(); updateFullscreenLabels(); }).catch(fallback);
+      } else {
+        els.gameShell.classList.add("fs-fallback");
+        updateFullscreenLabels();
+      }
+    } catch (e) {
+      fsPending = false;
+      els.gameShell.classList.add("fs-fallback");
+      updateFullscreenLabels();
+    }
+  }
+  document.addEventListener("fullscreenchange", () => {
+    fsPending = false;
+    if (document.fullscreenElement) els.gameShell.classList.remove("fs-fallback");
+    updateFullscreenLabels();
+  });
+  els.fsBtn.addEventListener("click", (e) => { e.currentTarget.blur(); toggleFullscreen(); });
+  els.fullscreenFooterBtn.addEventListener("click", (e) => { e.currentTarget.blur(); toggleFullscreen(); });
+
+  /* ---------- input ---------- */
+  window.addEventListener("keydown", (e) => {
+    const k = e.key.toLowerCase();
+    keys[k] = true;
+    mouse.active = false;
+    if (k === "f") { toggleFullscreen(); return; }
+    if (!els.heroOverlay.classList.contains("hidden")) {
+      if (k === "escape" || k === "h") { closeHeroPreview(); return; }
+    }
+    if (k === "h") { if (state === "guide") closeGuide(); else openGuide(); return; }
+    if (k === "escape" && state === "guide") { closeGuide(); return; }
+    if ([" ", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) e.preventDefault();
+    if ((k === " " || k === "j") && state === "playing") attack();
+    if (k === "p" || k === "escape") {
+      if (k === "escape" && els.gameShell.classList.contains("fs-fallback")) {
+        els.gameShell.classList.remove("fs-fallback");
+        updateFullscreenLabels();
+        return;
+      }
+      if (k === "escape" && document.fullscreenElement) return; // browser exits native fullscreen
+      togglePause();
+    }
+    if (k === "r") { if (state === "guide") closeGuide(); startGame(); }
+  });
+  window.addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
+  canvas.addEventListener("mousemove", (e) => {
+    const rect = canvas.getBoundingClientRect();
+    mouse.x = (e.clientX - rect.left) * W / rect.width;
+    mouse.y = (e.clientY - rect.top) * W / rect.height;
+    mouse.active = true;
+  });
+  canvas.addEventListener("mousedown", (e) => {
+    e.preventDefault();
+    initAudio();
+    if (state !== "playing") return;
+    const rect = canvas.getBoundingClientRect();
+    mouse.x = (e.clientX - rect.left) * W / rect.width;
+    mouse.y = (e.clientY - rect.top) * W / rect.height;
+    mouse.active = true;
+    aimAtMouse();
+    attack();
+  });
+  canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  function aimAtMouse() {
+    const dx = mouse.x - player.x, dy = mouse.y - player.y;
+    const d = Math.hypot(dx, dy);
+    if (d > 4) { player.dirX = dx / d; player.dirY = dy / d; }
+  }
+  function attack() {
+    if (player.atkCd > 0) return;
+    idleTimer = 0; idleWarned = false;
+    player.atkCd = (player.buff > 0 ? 0.28 : 0.42) * player.atkRate;
+    player.atkTimer = 0.22;
+    sfx.swing();
+    if (!tut.attacked) {
+      tut.attacked = true;
+      showHint("बढ़िया! अब दुश्मन के पास जाकर उसे मारो 💀", 6);
+    }
+    const range = (player.buff > 0 ? 82 : 62) + player.rangeBonus;
+    const dmg = player.dmg + (player.buff > 0 ? 1 : 0);
+    const facing = Math.atan2(player.dirY, player.dirX);
+    let hits = 0;
+    enemies.forEach((en) => {
+      const dx = en.x - player.x, dy = en.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > range + en.r) return;
+      if (lineBlocked(player.x, player.y, en.x, en.y)) return; // wall absorbs the swing
+      let diff = Math.atan2(dy, dx) - facing;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      if (Math.abs(diff) > 1.15) return;
+      en.hp -= dmg;
+      hits++;
+      en.kx = (dx / (dist || 1)) * 170;
+      en.ky = (dy / (dist || 1)) * 170;
+      en.flash = 0.12;
+      burst(en.x, en.y, en.def.color, 7);
+      floaters.push({ x: en.x, y: en.y - en.r, text: "-" + dmg, life: 0.6, color: "#fff" });
+    });
+    if (hits) { sfx.hit(); shake = Math.max(shake, 3); }
+  }
+
+  /* ---------- spawning / effects ---------- */
+  function pickType() {
+    const pool = ["pawn", "pawn", "pawn"];
+    if (wave >= 2) pool.push("knight", "knight");
+    if (wave >= 3) pool.push("bishop");
+    if (wave >= 5) pool.push("rook");
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+  function spawnEnemy(forced) {
+    const type = forced || pickType();
+    const def = TYPES[type];
+    let x = 0, y = 0, tries = 0;
+    do {
+      const side = Math.floor(Math.random() * 4);
+      const cell = Math.floor(rand(0, N));
+      const p = cell * TILE + TILE / 2;
+      if (side === 0) { x = p; y = TILE / 2; }
+      else if (side === 1) { x = W - TILE / 2; y = p; }
+      else if (side === 2) { x = p; y = W - TILE / 2; }
+      else { x = TILE / 2; y = p; }
+      tries++;
+    } while (Math.hypot(x - player.x, y - player.y) < 190 && tries < 30);
+    enemies.push({
+      x: x + rand(-14, 14), y: y + rand(-14, 14),
+      type: type, def: def, hp: def.hp + Math.floor((wave - 1) / 3),
+      maxHp: def.hp + Math.floor((wave - 1) / 3),
+      speed: def.speed * (1 + (wave - 1) * 0.025),
+      r: def.r, kx: 0, ky: 0, flash: 0, hitCd: 0
+    });
+  }
+  function burst(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+      const a = rand(0, Math.PI * 2), s = rand(50, 190);
+      particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+        life: rand(0.25, 0.55), max: 0.55, color, size: rand(2, 5) });
+    }
+  }
+  function dropItem(x, y) {
+    const roll = Math.random();
+    let type = null;
+    if (roll < 0.10) type = "heal";
+    else if (roll < 0.17) type = "sword";
+    else if (roll < 0.23) type = "shield";
+    else if (roll < 0.29) type = "boots";
+    if (type) drops.push({ x, y, type, ttl: 12 });
+  }
+
+  /* ---------- main loop ---------- */
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (state === "playing") update(dt);
+    draw();
+    if (!els.heroOverlay.classList.contains("hidden")) {
+      const p = els.heroCanvas.getContext("2d");
+      p.clearRect(0, 0, 320, 320);
+      p.save();
+      p.translate(160, 166);
+      p.scale(2.7, 2.7);
+      drawHero(p, { angle: previewAngle, moving: false, walkPhase: 0, atkTimer: 0, hurtWobble: 0, reach: 28, preview: true });
+      p.restore();
+    }
+    requestAnimationFrame(frame);
+  }
+  function update(dt) {
+    // movement
+    let mx = 0, my = 0;
+    if (keys["a"] || keys["arrowleft"]) mx -= 1;
+    if (keys["d"] || keys["arrowright"]) mx += 1;
+    if (keys["w"] || keys["arrowup"]) my -= 1;
+    if (keys["s"] || keys["arrowdown"]) my += 1;
+    if (mx || my) {
+      const m = Math.hypot(mx, my);
+      const spd = player.speed * (player.speedTemp > 0 ? 1.4 : 1);
+      player.x = clamp(player.x + mx / m * spd * dt, player.r, W - player.r);
+      player.y = clamp(player.y + my / m * spd * dt, player.r, W - player.r);
+      collideWalls(player);
+      player.dirX = mx / m; player.dirY = my / m;
+      player.moving = true;
+      player.walkPhase += dt * 15;
+      player.stepTick -= dt;
+      if (player.stepTick <= 0) {
+        player.stepTick = 0.2;
+        particles.push({
+          x: player.x - mx / m * 9, y: player.y + 12,
+          vx: rand(-25, 25), vy: rand(-12, 4),
+          life: 0.35, max: 0.35, color: "#a0a0b8", size: rand(2, 4)
+        });
+      }
+      if (!tut.moved) {
+        tut.moved = true;
+        showHint("अच्छा! अब Space / J / Click से तलवार चलाओ ⚔️", 6);
+      }
+      if (!tut.wall && WALLS.some((w) => player.x > w.x - 55 && player.x < w.x + w.w + 55 &&
+                                        player.y > w.y - 55 && player.y < w.y + w.h + 55)) {
+        tut.wall = true;
+        showHint("🧱 पतली दीवार के पीछे छिपो — दुश्मन वोहीं से नहीं मार सकेगा!", 6);
+      }
+    } else {
+      player.moving = false;
+      if (mouse.active) aimAtMouse();
+    }
+
+    // Safe Zone: stand still inside → heal. Enemies are blocked from entering (below).
+    const inSafeNow = inSafeZone();
+    if (inSafeNow && !inSafeBefore) {
+      showHint("SAFE ZONE! यहीं रुको, HP भर रही है 🛡️", 4);
+      sfx.heal();
+    }
+    inSafeBefore = inSafeNow;
+    if (inSafeNow && mx === 0 && my === 0 && player.hp < player.maxHp) {
+      player.hp = Math.min(player.maxHp, player.hp + 20 * dt);
+      healTick -= dt;
+      if (healTick <= 0) {
+        healTick = 0.7;
+        floaters.push({ x: player.x, y: player.y - 26, text: "+HP", life: 0.7, color: "#65e6a0" });
+      }
+    }
+
+    // 3 seconds without moving (outside Safe Zone) → auto pause
+    if (inSafeNow) {
+      idleTimer = 0; idleWarned = false;
+    } else if (mx === 0 && my === 0) {
+      idleTimer += dt;
+      if (idleTimer > 2.2 && !idleWarned) {
+        idleWarned = true;
+        showHint("चलो! 3 सेकंड बाद game pause हो जाएगा ⏸️", 1.2);
+      }
+      if (idleTimer >= 3) { autoPause(); return; }
+    } else {
+      idleTimer = 0; idleWarned = false;
+    }
+
+    player.atkCd = Math.max(0, player.atkCd - dt);
+    player.atkTimer = Math.max(0, player.atkTimer - dt);
+    player.invuln = Math.max(0, player.invuln - dt);
+    player.buff = Math.max(0, player.buff - dt);
+    player.shield = Math.max(0, player.shield - dt);
+    player.speedTemp = Math.max(0, player.speedTemp - dt);
+    player.hurtWobble = Math.max(0, player.hurtWobble - dt);
+    hintTimer = Math.max(0, hintTimer - dt);
+    comboTimer = Math.max(0, comboTimer - dt);
+    if (comboTimer === 0) combo = 0;
+    bannerTimer = Math.max(0, bannerTimer - dt);
+    shake = Math.max(0, shake - dt * 18);
+
+    // enemies
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const en = enemies[i], def = en.def;
+      en.flash = Math.max(0, en.flash - dt);
+      en.hitCd = Math.max(0, en.hitCd - dt);
+      let dx = player.x - en.x, dy = player.y - en.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      dx /= dist; dy /= dist;
+      // simple separation so pieces don't stack
+      let sx = 0, sy = 0;
+      for (const other of enemies) {
+        if (other === en) continue;
+        const ox = en.x - other.x, oy = en.y - other.y;
+        const d2 = ox * ox + oy * oy;
+        const minD = en.r + other.r + 4;
+        if (d2 < minD * minD && d2 > 1) {
+          const d = Math.sqrt(d2);
+          sx += ox / d * (minD - d); sy += oy / d * (minD - d);
+        }
+      }
+      en.x += (dx * en.speed + sx * 3 + en.kx) * dt;
+      en.y += (dy * en.speed + sy * 3 + en.ky) * dt;
+      en.kx *= Math.pow(0.002, dt); en.ky *= Math.pow(0.002, dt);
+      en.x = clamp(en.x, en.r, W - en.r);
+      en.y = clamp(en.y, en.r, W - en.r);
+
+      // keep enemies OUT of the bottom-left Safe Zone
+      const overlapX = en.x + en.r > SAFE.x && en.x - en.r < SAFE.x + SAFE.w;
+      const overlapY = en.y + en.r > SAFE.y && en.y - en.r < SAFE.y + SAFE.h;
+      if (overlapX && overlapY) {
+        const pushRight = (SAFE.x + SAFE.w) - (en.x - en.r);
+        const pushUp = (en.y + en.r) - SAFE.y;
+        if (pushRight < pushUp) en.x = SAFE.x + SAFE.w + en.r;
+        else en.y = SAFE.y - en.r;
+      }
+
+      collideWalls(en); // thin walls stop enemies too — they slide around the corners
+      const ndx = player.x - en.x, ndy = player.y - en.y;
+      const nd = Math.hypot(ndx, ndy) || 1;
+      const covered = lineBlocked(player.x, player.y, en.x, en.y);
+      const canTouch = !inSafeNow && !covered && nd < en.r + player.r;
+
+      if (canTouch && en.hitCd <= 0 && player.shield > 0) {
+        en.hitCd = 0.8;
+        burst(player.x, player.y, "#6fd8ff", 8);
+        floaters.push({ x: player.x, y: player.y - 22, text: "BLOCK!", life: 0.7, color: "#6fd8ff" });
+      } else if (canTouch && en.hitCd <= 0 && player.invuln <= 0) {
+        player.hp -= def.dmg;
+        player.invuln = 0.75;
+        player.hurtWobble = 0.35;
+        en.hitCd = 0.8;
+        shake = 9;
+        sfx.hurt();
+        burst(player.x, player.y, "#ff5c8a", 12);
+        player.x = clamp(player.x - ndx / nd * 22, player.r, W - player.r);
+        player.y = clamp(player.y - ndy / nd * 22, player.r, W - player.r);
+        collideWalls(player);
+        if (player.hp <= 0) { player.hp = 0; gameOver(); return; }
+      }
+      if (en.hp <= 0) {
+        combo++; comboTimer = 2.5;
+        const mult = Math.min(4, 1 + Math.floor(combo / 5));
+        score += def.score * mult;
+        kills++;
+        burst(en.x, en.y, def.color, 18);
+        floaters.push({ x: en.x, y: en.y - en.r, text: "+" + (def.score * mult), life: 0.9, color: "#ffd166" });
+        sfx.kill();
+        if (!tut.killed) {
+          tut.killed = true;
+          showHint("शानदार! अब गिरे हुए ❤️ / ⚔️ / 🛡️ उठाओ ✨", 5);
+        }
+        dropItem(en.x, en.y);
+        enemies.splice(i, 1);
+      }
+    }
+
+    // drops
+    for (let i = drops.length - 1; i >= 0; i--) {
+      const d = drops[i];
+      d.ttl -= dt;
+      if (Math.hypot(d.x - player.x, d.y - player.y) < player.r + 14) {
+        let label = "";
+        if (d.type === "heal") { player.hp = Math.min(player.maxHp, player.hp + 30); label = "+30 HP"; sfx.heal(); }
+        else if (d.type === "sword") { player.buff = 10; label = "SWORD UP!"; sfx.buff(); }
+        else if (d.type === "shield") { player.shield = 8; label = "SHIELD 8s!"; sfx.shield(); }
+        else if (d.type === "boots") { player.speedTemp = 8; label = "SPEED UP!"; sfx.boots(); }
+        floaters.push({ x: d.x, y: d.y - 16, text: label, life: 1, color: DROP_COLOR[d.type] });
+        drops.splice(i, 1);
+      } else if (d.ttl <= 0) drops.splice(i, 1);
+    }
+
+    // wave management
+    if (toSpawn > 0) {
+      spawnTimer -= dt;
+      if (spawnTimer <= 0) {
+        spawnEnemy(); toSpawn--;
+        spawnTimer = Math.max(0.6, 1.6 - wave * 0.07) * rand(0.8, 1.2);
+      }
+    } else if (enemies.length === 0) {
+      waveDelay += dt;
+      if (waveDelay > 1.1) offerUpgrade();
+    }
+
+    // particles & floaters
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vx *= Math.pow(0.02, dt); p.vy *= Math.pow(0.02, dt);
+      p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+    for (let i = floaters.length - 1; i >= 0; i--) {
+      floaters[i].y -= 32 * dt; floaters[i].life -= dt;
+      if (floaters[i].life <= 0) floaters.splice(i, 1);
+    }
+
+    // HUD
+    els.score.textContent = score;
+    els.kills.textContent = kills;
+    els.wave.textContent = wave;
+    els.combo.textContent = "🔥 Combo: " + combo + (combo >= 5 ? " (x" + Math.min(4, 1 + Math.floor(combo / 5)) + ")" : "");
+    els.level.textContent = player.level;
+    els.dmg.textContent = player.dmg + (player.buff > 0 ? 1 : 0);
+    els.health.style.width = clamp(player.hp / player.maxHp * 100, 0, 100) + "%";
+  }
+
+  /* ---------- drawing ---------- */
+  function drawBoard() {
+    for (let r = 0; r < N; r++) {
+      for (let c = 0; c < N; c++) {
+        ctx.fillStyle = (r + c) % 2 === 0 ? "#17171d" : "#eceae0";
+        ctx.fillRect(c * TILE, r * TILE, TILE, TILE);
+      }
+    }
+    // subtle square borders + coordinates
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(120,120,140,.18)";
+    for (let i = 1; i < N; i++) {
+      ctx.beginPath(); ctx.moveTo(i * TILE, 0); ctx.lineTo(i * TILE, W); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, i * TILE); ctx.lineTo(W, i * TILE); ctx.stroke();
+    }
+    ctx.font = "11px Arial";
+    const letters = "abcdefgh";
+    for (let c = 0; c < N; c++) {
+      ctx.fillStyle = (0 + c) % 2 === 0 ? "#e0e0e8" : "#4a4a58";
+      ctx.fillText(letters[c], c * TILE + 6, W - 8);
+    }
+    for (let r = 0; r < N; r++) {
+      ctx.fillStyle = (r + 0) % 2 === 0 ? "#e0e0e8" : "#4a4a58";
+      ctx.fillText(String(8 - r), 6, r * TILE + 16);
+    }
+  }
+  function drawSafeZone() {
+    const t = performance.now() / 1000;
+    ctx.save();
+    ctx.fillStyle = "rgba(70,200,120," + (0.10 + 0.04 * Math.sin(t * 2)) + ")";
+    ctx.fillRect(SAFE.x, SAFE.y, SAFE.w, SAFE.h);
+    ctx.strokeStyle = "rgba(120,255,180," + (0.55 + 0.25 * Math.sin(t * 2)) + ")";
+    ctx.lineWidth = 3;
+    ctx.setLineDash([10, 6]);
+    ctx.strokeRect(SAFE.x + 2, SAFE.y + 2, SAFE.w - 4, SAFE.h - 4);
+    ctx.setLineDash([]);
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.shadowColor = "#000"; ctx.shadowBlur = 6;
+    ctx.font = "bold 15px Arial"; ctx.fillStyle = "#9dffc2";
+    ctx.fillText("SAFE ZONE", SAFE.x + SAFE.w / 2, SAFE.y + SAFE.h / 2 - 9);
+    ctx.font = "12px Arial";
+    ctx.fillText("🛡️ रुको → HP +", SAFE.x + SAFE.w / 2, SAFE.y + SAFE.h / 2 + 14);
+    ctx.restore();
+  }
+  // cute hero, drawn entirely in code — also used by the big Preview canvas
+  function drawHero(g, o) {
+    const ang = o.angle != null ? o.angle : 0;
+    const fx = Math.cos(ang), fy = Math.sin(ang);
+    const side = fx >= 0 ? 1 : -1;
+    const front = fy > 0.35;
+    const showFace = fy > -0.35;
+    const t = performance.now() / 1000;
+    const phase = o.walkPhase || 0;
+    const moving = !!o.moving;
+    const bob = moving ? Math.abs(Math.sin(phase)) * 3 : Math.sin(t * 3) * 1.2;
+    const sy = moving ? 1 + Math.sin(phase * 2) * 0.05 : 1 + Math.sin(t * 3) * 0.02;
+    const sx = 1 / sy;
+    const lunge = o.atkTimer > 0 ? Math.sin((1 - o.atkTimer / 0.22) * Math.PI) * 7 : 0;
+    const px = fx * lunge, py = fy * lunge - bob;
+    const wob = Math.sin((o.hurtWobble || 0) * 55) * (o.hurtWobble || 0) * 0.7;
+    const reach = o.reach || 28;
+
+    // soft ground shadow
+    g.save();
+    g.beginPath(); g.ellipse(0, 16, 14 - bob * 0.3, 4, 0, 0, Math.PI * 2);
+    g.fillStyle = "rgba(0,0,0,.26)"; g.fill();
+    g.restore();
+
+    g.save();
+    g.translate(px, py);
+    g.rotate(wob + (moving ? Math.sin(phase) * 0.03 : 0));
+    g.scale(sx, sy);
+
+    // little flapping cape
+    g.save();
+    g.rotate(ang + Math.PI + Math.sin(t * 7) * 0.07);
+    g.fillStyle = "#ff9eb5";
+    g.beginPath();
+    g.moveTo(-7, -3);
+    g.quadraticCurveTo(-17, Math.sin(t * 7) * 4, -11, 10);
+    g.lineTo(8, 9); g.lineTo(6, -5);
+    g.closePath(); g.fill();
+    g.strokeStyle = "#d96f8f"; g.lineWidth = 1; g.stroke();
+    g.restore();
+
+    // stubby legs + tiny shoes
+    for (let i = 0; i < 2; i++) {
+      const stride = moving ? Math.sin(phase + i * Math.PI) * 5 : 0;
+      g.save();
+      g.translate(i ? 5 : -5, 9);
+      g.rotate(stride * 0.05);
+      g.beginPath(); g.ellipse(0, 2, 4, 6, 0, 0, Math.PI * 2);
+      g.fillStyle = "#6f8fe0"; g.fill();
+      g.beginPath(); g.ellipse(0, 7, 5, 2.8, 0, 0, Math.PI * 2);
+      g.fillStyle = "#3d4f7a"; g.fill();
+      g.restore();
+    }
+
+    // chubby rounded body + tummy
+    g.beginPath(); g.ellipse(0, 2, 12, 11, 0, 0, Math.PI * 2);
+    g.fillStyle = "#8fd0ff"; g.fill();
+    g.strokeStyle = "#dff1ff"; g.lineWidth = 2; g.stroke();
+    g.beginPath(); g.ellipse(0, 4, 7, 6, 0, 0, Math.PI * 2);
+    g.fillStyle = "#d9f0ff"; g.fill();
+
+    // off-hand little arm
+    g.save();
+    g.translate(-side * 10, 0);
+    g.rotate(-side * 0.35 + (moving ? Math.sin(phase) * 0.25 : 0));
+    g.strokeStyle = "#8fd0ff"; g.lineWidth = 6; g.lineCap = "round";
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(-side * 4, 7); g.stroke();
+    g.beginPath(); g.arc(-side * 4, 7, 3, 0, Math.PI * 2);
+    g.fillStyle = "#ffd9b3"; g.fill();
+    g.restore();
+
+    // big cute head
+    const hy = -14;
+    g.beginPath(); g.arc(0, hy, 12, 0, Math.PI * 2);
+    g.fillStyle = "#ffd9b3"; g.fill();
+    g.strokeStyle = "#e8b98c"; g.lineWidth = 1.5; g.stroke();
+    // soft blue hood / hair cap
+    g.beginPath(); g.arc(0, hy - 1, 12, Math.PI, 0); g.closePath();
+    g.fillStyle = "#5b8ff0"; g.fill();
+    g.strokeStyle = "#dff1ff"; g.lineWidth = 1.2; g.stroke();
+    // tiny hair tuft
+    g.beginPath();
+    g.moveTo(-2, hy - 12); g.quadraticCurveTo(2, hy - 18, 6, hy - 12);
+    g.fillStyle = "#4a3a35"; g.fill();
+
+    if (showFace) {
+      // rosy cheeks
+      g.fillStyle = "rgba(255,140,170,.55)";
+      if (front) {
+        g.beginPath(); g.arc(-8, hy + 2, 2.6, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.arc(8, hy + 2, 2.6, 0, Math.PI * 2); g.fill();
+      } else {
+        g.beginPath(); g.arc(side * 8, hy + 2, 2.6, 0, Math.PI * 2); g.fill();
+      }
+      // big eyes
+      const eyes = front ? [-5, 5] : [side * 5];
+      eyes.forEach((ex) => {
+        g.beginPath(); g.ellipse(ex, hy - 2, 2.9, 3.4, 0, 0, Math.PI * 2);
+        g.fillStyle = "#fff"; g.fill();
+        g.strokeStyle = "#b8d8f0"; g.lineWidth = 0.8; g.stroke();
+        g.beginPath(); g.arc(ex + fx * 0.9, hy - 1.6, 1.6, 0, Math.PI * 2);
+        g.fillStyle = "#2b2b3a"; g.fill();
+      });
+      // tiny smile
+      g.beginPath();
+      if (front) g.arc(0, hy + 3, 3, 0.15 * Math.PI, 0.85 * Math.PI);
+      else g.arc(side * 1.5, hy + 3, 2.5, 0.15 * Math.PI, 0.85 * Math.PI);
+      g.strokeStyle = "#a45a56"; g.lineWidth = 1.4; g.stroke();
+    } else {
+      // back view: hood seam instead of face
+      g.strokeStyle = "#3d6fc4"; g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(0, hy - 10); g.lineTo(0, hy - 3); g.stroke();
+      g.beginPath(); g.arc(0, hy + 3, 4, 0, Math.PI * 2);
+      g.fillStyle = "#4a7fd8"; g.fill();
+    }
+
+    // sword arm + small friendly sword
+    g.save();
+    g.rotate(ang);
+    g.strokeStyle = "#8fd0ff"; g.lineWidth = 7; g.lineCap = "round";
+    g.beginPath(); g.moveTo(5, 0); g.lineTo(14, 2); g.stroke();
+    g.beginPath(); g.arc(14, 2, 3.2, 0, Math.PI * 2);
+    g.fillStyle = "#ffd9b3"; g.fill();
+    g.fillStyle = "#8a5a2b"; g.fillRect(15, 0.5, 4, 3);
+    g.fillStyle = "#ffd166"; g.fillRect(18, -4, 3, 10);
+    g.fillStyle = "#f4f8ff"; g.fillRect(20, -1.5, reach, 3);
+    g.beginPath(); g.moveTo(20 + reach, -1.5); g.lineTo(25 + reach, 0); g.lineTo(20 + reach, 1.5);
+    g.closePath(); g.fill();
+    g.restore();
+
+    g.restore();
+
+    // idle sparkles
+    if (!moving || o.preview) {
+      g.fillStyle = "rgba(255,209,102,.75)";
+      for (let i = 0; i < 3; i++) {
+        const a = t * 1.5 + i * 2.1;
+        const sx2 = Math.cos(a) * 20, sy2 = Math.sin(a) * 15 - 8;
+        g.beginPath(); g.arc(sx2, sy2, 1.4, 0, Math.PI * 2); g.fill();
+      }
+    }
+  }
+
+  function drawWalls() {
+    for (const w of WALLS) {
+      ctx.save();
+      // little ground shadow
+      ctx.fillStyle = "rgba(0,0,0,.32)";
+      ctx.fillRect(w.x + 3, w.y + 4, w.w, w.h);
+      // stone body
+      ctx.fillStyle = "#6d7799";
+      ctx.fillRect(w.x, w.y, w.w, w.h);
+      ctx.strokeStyle = "#252b40"; ctx.lineWidth = 2;
+      ctx.strokeRect(w.x + 1, w.y + 1, w.w - 2, w.h - 2);
+      // bright top edge + end caps
+      ctx.fillStyle = "#c3d2f0";
+      if (w.w > w.h) ctx.fillRect(w.x + 2, w.y + 2, w.w - 4, 3);
+      else ctx.fillRect(w.x + 2, w.y + 2, 3, w.h - 4);
+      ctx.fillStyle = "#9aa8cc";
+      if (w.w > w.h) {
+        ctx.fillRect(w.x - 2, w.y - 2, 7, w.h + 4);
+        ctx.fillRect(w.x + w.w - 5, w.y - 2, 7, w.h + 4);
+      } else {
+        ctx.fillRect(w.x - 2, w.y - 2, w.w + 4, 7);
+        ctx.fillRect(w.x - 2, w.y + w.h - 5, w.w + 4, 7);
+      }
+      ctx.restore();
+    }
+  }
+
+  function draw() {
+    ctx.save();
+    if (shake > 0) ctx.translate(rand(-shake, shake), rand(-shake, shake));
+    drawBoard();
+    drawSafeZone();
+    drawWalls();
+
+    // drops
+    drops.forEach((d) => {
+      const blink = d.ttl < 3 && Math.floor(d.ttl * 8) % 2 === 0;
+      if (blink) return;
+      const bob = Math.sin(performance.now() / 220 + d.x) * 3;
+      ctx.save();
+      ctx.shadowColor = DROP_COLOR[d.type];
+      ctx.shadowBlur = 16;
+      ctx.font = "bold 26px Arial";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(DROP_ICON[d.type], d.x, d.y + bob);
+      ctx.restore();
+    });
+
+    // enemies
+    enemies.forEach((en) => {
+      const def = en.def;
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(en.x, en.y + en.r * 0.75, en.r * 0.9, 4, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.fill();
+      ctx.beginPath();
+      ctx.arc(en.x, en.y, en.r, 0, Math.PI * 2);
+      ctx.fillStyle = en.flash > 0 ? "#ffffff" : "#20202a";
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = def.color;
+      ctx.stroke();
+      ctx.font = "bold " + Math.round(en.r * 1.55) + "px Arial";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillStyle = en.flash > 0 ? "#20202a" : def.color;
+      ctx.fillText(def.glyph, en.x, en.y + 1);
+      if (en.hp < en.maxHp) {
+        const bw = en.r * 2;
+        ctx.fillStyle = "#2a1020";
+        ctx.fillRect(en.x - bw / 2, en.y - en.r - 10, bw, 4);
+        ctx.fillStyle = "#ff5c8a";
+        ctx.fillRect(en.x - bw / 2, en.y - en.r - 10, bw * clamp(en.hp / en.maxHp, 0, 1), 4);
+      }
+      ctx.restore();
+    });
+
+    // player — fully drawn animated knight (no image)
+    const ang = Math.atan2(player.dirY, player.dirX);
+    ctx.save();
+    if (player.invuln > 0 && Math.floor(player.invuln * 16) % 2 === 0) ctx.globalAlpha = 0.45;
+    if (player.buff > 0) {
+      ctx.beginPath(); ctx.arc(player.x, player.y, player.r + 7 + Math.sin(performance.now() / 100) * 2, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(255,209,102,.75)"; ctx.lineWidth = 3; ctx.stroke();
+    }
+    if (player.shield > 0) {
+      ctx.beginPath(); ctx.arc(player.x, player.y, player.r + 12, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(111,216,255,.85)"; ctx.lineWidth = 3;
+      ctx.setLineDash([7, 5]); ctx.stroke(); ctx.setLineDash([]);
+    }
+    if (player.speedTemp > 0) {
+      ctx.beginPath(); ctx.arc(player.x, player.y, player.r + 3, -0.4, 2.4);
+      ctx.strokeStyle = "rgba(166,255,111,.9)"; ctx.lineWidth = 3; ctx.stroke();
+    }
+    if (inSafeZone()) {
+      ctx.beginPath(); ctx.arc(player.x, player.y, player.r + 17, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(120,255,180,.65)"; ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]); ctx.stroke(); ctx.setLineDash([]);
+    }
+
+    ctx.translate(player.x, player.y);
+    drawHero(ctx, {
+      angle: ang,
+      moving: player.moving,
+      walkPhase: player.walkPhase,
+      atkTimer: player.atkTimer,
+      hurtWobble: player.hurtWobble,
+      reach: (player.buff > 0 ? 34 : 28) + player.rangeBonus
+    });
+    ctx.restore(); // closes the save above
+
+    if (player.atkTimer > 0) {
+      const a = player.atkTimer / 0.22;
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.strokeStyle = player.buff > 0 ? "#ffd166" : "#ffffff";
+      ctx.lineWidth = 9 * a + 2;
+      ctx.lineCap = "round";
+      ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 14;
+      ctx.beginPath();
+      const rr = (player.buff > 0 ? 76 : 58) + player.rangeBonus;
+      ctx.arc(player.x, player.y, rr, ang - 1.05, ang + 1.05);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    particles.forEach((p) => {
+      ctx.globalAlpha = clamp(p.life / p.max, 0, 1);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x, p.y, p.size, p.size);
+    });
+    ctx.globalAlpha = 1;
+    floaters.forEach((f) => {
+      ctx.globalAlpha = clamp(f.life * 1.6, 0, 1);
+      ctx.font = "bold 16px Arial"; ctx.textAlign = "center";
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, f.x, f.y);
+    });
+    ctx.globalAlpha = 1;
+
+    if (hintTimer > 0 && hintText && state === "playing") {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, hintTimer * 2);
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.font = "bold 14px Arial";
+      const tw = Math.min(W - 30, ctx.measureText(hintText).width + 30);
+      ctx.fillStyle = "rgba(8,8,16,.82)";
+      ctx.fillRect(W / 2 - tw / 2, W - 62, tw, 30);
+      ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 1.5;
+      ctx.strokeRect(W / 2 - tw / 2, W - 62, tw, 30);
+      ctx.fillStyle = "#ffe6a8";
+      ctx.fillText(hintText, W / 2, W - 47);
+      ctx.restore();
+    }
+    if (bannerTimer > 0 && (state === "playing" || state === "upgrade")) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, bannerTimer);
+      ctx.font = "bold 38px Arial"; ctx.textAlign = "center";
+      ctx.fillStyle = "#ffd166";
+      ctx.shadowColor = "#000"; ctx.shadowBlur = 12;
+      ctx.fillText(banner, W / 2, W / 2 - 60);
+      ctx.restore();
+    }
+    if (state === "paused") {
+      ctx.fillStyle = "rgba(0,0,0,.4)"; ctx.fillRect(0, 0, W, W);
+    }
+    ctx.restore();
+  }
+
+  // tiny debug hooks (handy for quick tests in the console)
+  window.__gameDebug = () => ({
+    state, score, kills, wave, combo, hint: hintText,
+    hp: Math.round(player.hp), maxHp: player.maxHp, dmg: player.dmg,
+    speed: player.speed, level: player.level, shield: player.shield,
+    buff: player.buff, speedTemp: player.speedTemp, enemies: enemies.length, toSpawn,
+    inSafe: inSafeZone(), walls: WALLS.length, fullscreen: isFullscreenActive(),
+    moving: player.moving, walkPhase: Math.round(player.walkPhase * 10) / 10, hurtWobble: player.hurtWobble,
+    idle: Math.round(idleTimer * 10) / 10,
+    px: Math.round(player.x), py: Math.round(player.y),
+    list: enemies.slice(0, 8).map((e) => ({ t: e.type, x: Math.round(e.x), y: Math.round(e.y), hp: e.hp }))
+  });
+  window.__gameStep = (dt) => { if (state === "playing") update(dt); draw(); };
+  window.__gameStart = startGame;
+  window.__gameUpgrade = chooseUpgrade;
+  window.__gameDrop = (x, y, type) => drops.push({ x, y, type, ttl: 12 });
+  window.__gameTeleport = (x, y) => { player.x = x; player.y = y; };
+  window.__gameSetHp = (v) => { player.hp = v; };
+  window.__gameSpawnAt = (type, x, y) => {
+    spawnEnemy(type);
+    const e = enemies[enemies.length - 1];
+    e.x = x; e.y = y; e.kx = 0; e.ky = 0;
+  };
+
+  drawBoard();
+  updateFullscreenLabels();
+  requestAnimationFrame(frame);
+})();
+</script>
+ </div>
+</body>
+</html>
